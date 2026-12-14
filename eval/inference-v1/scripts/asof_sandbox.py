@@ -348,6 +348,9 @@ def prepare_workspace_asof(
         fix_sha = expected.get("fix_commit")
         if fix_sha:
             forbidden.append(str(fix_sha))
+        for extra_sha in proposed.get("fixing_pr_merge_shas") or []:
+            if extra_sha and str(extra_sha) not in forbidden:
+                forbidden.append(str(extra_sha))
     if not effective_cutoff:
         msg = "Either cutoff_utc or sample_path with asof_cutoff_utc is required."
         raise ValueError(msg)
@@ -450,6 +453,8 @@ def stage_case_input(
     meta = {
         "id": raw["id"],
         "repo": proposed.get("repo", "vllm-project/vllm-ascend"),
+        "tier": proposed.get("tier", "standard"),
+        "required_repos": proposed.get("required_repos") or [proposed.get("repo", "vllm-project/vllm-ascend")],
         "asof_cutoff_utc": proposed.get("asof_cutoff_utc"),
         "pinned_commits": proposed.get("pinned_commits") or {},
         "root_cause_axis": proposed.get("root_cause_axis"),

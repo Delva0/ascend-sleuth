@@ -223,6 +223,7 @@ def summarize_results(
     if manifest:
         meta_by_id = {c["id"]: c for c in manifest.get("cases", [])}
         for group_name, field in (
+            ("by_tier", "tier"),
             ("by_axis", "root_cause_axis"),
             ("by_category", "category"),
             ("by_difficulty", "difficulty"),
@@ -275,22 +276,37 @@ def compare_paired(
     }
 
 
-def _collect_existing_sleuth_issues(sleuth_root: Path) -> set[int]:
-    """Collect all vllm-ascend issue numbers already present in main KB and existing eval pools."""
-    nums: set[int] = set()
+def _collect_existing_sleuth_overlaps(sleuth_root: Path) -> tuple[set[int], set[int]]:
+    """Collect vllm-ascend issue numbers present in upstream `knowledge/` and `eval/*`."""
+    kb_nums: set[int] = set()
+    eval_nums: set[int] = set()
+    ref_re = re.compile(r"vllm-ascend/issues/(\d+)|\bVLLM-ASC-(\d+)\b|vllm-ascend-(\d+)\b")
+
     kb_dir = sleuth_root / "knowledge" / "inference" / "vllm-ascend"
     if kb_dir.is_dir():
         for p in kb_dir.rglob("*.yaml"):
-            m = re.search(r"(\d{4,5})", p.stem)
+            m = re.search(r"VLLM-ASC-(\d+)", p.stem)
             if m:
-                nums.add(int(m.group(1)))
+                kb_nums.add(int(m.group(1)))
+            txt = p.read_text(encoding="utf-8", errors="ignore")
+            for a, b, _ in ref_re.findall(txt):
+                if a or b:
+                    kb_nums.add(int(a or b))
+
     for sub in ("samples", "golden", "interaction"):
         d = sleuth_root / "eval" / sub
-        if d.is_dir():
-            for p in d.iterdir():
-                m = re.search(r"(\d{4,5})", p.name)
-                if m:
-                    nums.add(int(m.group(1)))
+        if not d.is_dir():
+            continue
+        for p in d.rglob("*"):
+            if not p.is_file():
+                continue
+            m = re.search(r"(?<!\d)(\d{4,5})(?!\d)", p.name)
+            if m:
+                eval_nums.add(int(m.group(1)))
+            txt = p.read_text(encoding="utf-8", errors="ignore")
+            for a, b, c in ref_re.findall(txt):
+                eval_nums.add(int(a or b or c))
+
     for rel in (
         "eval/issue-replay/vllm-ascend.yaml",
         "eval/issue-replay/vllm-ascend-cross.yaml",
@@ -299,11 +315,47 @@ def _collect_existing_sleuth_issues(sleuth_root: Path) -> set[int]:
         fp = sleuth_root / rel
         if fp.is_file():
             y = yaml.safe_load(fp.read_text(encoding="utf-8")) or {}
-            for item in (y.get("calibration") or y.get("samples") or []):
+            for item in y.get("calibration") or y.get("samples") or []:
                 issue = item.get("issue") or item.get("source_issue")
                 if issue is not None:
-                    nums.add(int(issue))
-    return nums
+                    eval_nums.add(int(issue))
+    return kb_nums, eval_nums
+
+
+def _check_overlap_policy(
+    entry: dict[str, Any],
+    sleuth_root: Path,
+    kb_issues: set[int],
+    eval_issues: set[int],
+) -> list[str]:
+    """Enforce zero overlap on `standard` tier and exact declared overlaps on `hard_cross_repo`."""
+    sid = str(entry["id"])
+    issue = int(entry["issue_number"])
+    tier = str(entry.get("tier") or "standard")
+    decl_kb = list(entry.get("upstream_kb_overlap") or [])
+    decl_eval = list(entry.get("upstream_eval_overlap") or [])
+    errs: list[str] = [
+        f"Declared overlap path missing for {sid}: {rel}"
+        for rel in (*decl_kb, *decl_eval)
+        if not (sleuth_root / rel).is_file()
+    ]
+
+    if tier == "standard":
+        if issue in kb_issues or issue in eval_issues:
+            errs.append(f"Standard sample {sid} overlaps existing Ascend-Sleuth KB/eval issue #{issue}")
+        if decl_kb or decl_eval:
+            errs.append(f"Standard sample {sid} must not declare upstream overlaps")
+        return errs
+
+    if (issue in kb_issues) != bool(decl_kb):
+        errs.append(
+            f"KB overlap mismatch for {sid}: actual={issue in kb_issues}, declared={decl_kb}",
+        )
+    if (issue in eval_issues) != bool(decl_eval):
+        errs.append(
+            f"Eval overlap mismatch for {sid}: actual={issue in eval_issues}, declared={decl_eval}",
+        )
+    return errs
 
 
 def audit_dataset(pack_dir: Path = PACK_DIR, sleuth_root: Path = REPO_ROOT) -> list[str]:
@@ -331,20 +383,17 @@ def audit_dataset(pack_dir: Path = PACK_DIR, sleuth_root: Path = REPO_ROOT) -> l
     if len(entries) != manifest.get("case_count"):
         errors.append(f"manifest case_count mismatch: {manifest.get('case_count')} vs {len(entries)}")
 
-    existing_issues = _collect_existing_sleuth_issues(sleuth_root)
+    kb_issues, eval_issues = _collect_existing_sleuth_overlaps(sleuth_root)
     seen_ids: set[str] = set()
     seen_prs: set[str] = set()
     yaml_files = {p.name for p in (pack_dir / "samples").glob("*.yaml")}
 
     for entry in entries:
         sid = entry["id"]
-        issue = int(entry["issue_number"])
         if sid in seen_ids:
             errors.append(f"Duplicate sample id: {sid}")
         seen_ids.add(sid)
-
-        if issue in existing_issues:
-            errors.append(f"Sample {sid} overlaps existing Ascend-Sleuth KB/eval issue #{issue}")
+        errors.extend(_check_overlap_policy(entry, sleuth_root, kb_issues, eval_issues))
 
         sample_path = pack_dir / entry["sample_file"]
         if not sample_path.is_file():
@@ -421,9 +470,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"ERROR: {e}", file=sys.stderr)
             return 1
         manifest = json.loads((args.pack_dir / "manifest.json").read_text(encoding="utf-8"))
+        by_tier = manifest.get("summary", {}).get("by_tier") or {}
+        tier_str = " + ".join(f"{cnt} {name}" for name, cnt in sorted(by_tier.items()))
+        tier_note = f"{tier_str}, " if tier_str else ""
         print(
             f"DATASET PASS: {manifest['case_count']} native Sample YAMLs verified "
-            f"(0 schema errors, 0 time-travel leaks, 0 KB/eval overlaps).",
+            f"({tier_note}0 schema errors, 0 time-travel leaks, 0 undeclared KB/eval overlaps).",
         )
         return 0
     if args.cmd == "score":

@@ -37,15 +37,19 @@ def _verdict(**overrides: object) -> dict[str, object]:
 class InferenceEvalDatasetTest(unittest.TestCase):
     """Verify dataset integrity, native Sample schema compliance, and zero KB/eval overlap."""
 
-    def test_dataset_audit_passes_with_50_unique_samples(self) -> None:
+    def test_dataset_audit_passes_with_90_unique_samples(self) -> None:
         errors = score_objective.audit_dataset(PACK_DIR, REPO_ROOT)
         self.assertEqual(errors, [])
         manifest = json.loads((PACK_DIR / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["case_count"], 50)
-        self.assertEqual(len(manifest["cases"]), 50)
+        self.assertEqual(manifest["case_count"], 90)
+        self.assertEqual(len(manifest["cases"]), 90)
+        self.assertEqual(
+            manifest["summary"]["by_tier"],
+            {"hard_cross_repo": 40, "standard": 50},
+        )
         self.assertEqual(
             manifest["summary"]["by_root_cause_axis"],
-            {"dist": 10, "model": 10, "ops": 10, "pd": 10, "runtime": 10},
+            {"dist": 18, "model": 18, "ops": 18, "pd": 18, "runtime": 18},
         )
 
     def test_stage_case_input_hides_answers_and_title_by_default(self) -> None:
@@ -59,8 +63,31 @@ class InferenceEvalDatasetTest(unittest.TestCase):
             self.assertNotIn("#8959", text)
             self.assertNotIn("## Title", text)
             self.assertEqual(meta["id"], "vllm-ascend-8427")
+            self.assertEqual(meta["tier"], "standard")
             self.assertEqual(meta["root_cause_axis"], "pd")
             self.assertNotIn("fixing_pr_refs", meta)
+
+        hard_sample = PACK_DIR / "samples" / "vllm-ascend-4930.yaml"
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td)
+            problem = asof_sandbox.stage_case_input(hard_sample, out_dir)
+            text = problem.read_text(encoding="utf-8")
+            meta = json.loads((out_dir / "case_meta.json").read_text(encoding="utf-8"))
+            self.assertNotIn("expected", text)
+            self.assertNotIn("#30632", text)
+            self.assertEqual(meta["tier"], "hard_cross_repo")
+            self.assertIn("vllm-project/vllm", meta["required_repos"])
+
+    def test_import_dry_run_skips_upstream_existing_sample_cleanly(self) -> None:
+        res = asof_sandbox.import_to_sleuth_store(
+            PACK_DIR / "samples",
+            REPO_ROOT,
+            target="field",
+            purpose="evaluation",
+            dry_run=True,
+        )
+        self.assertEqual(len(res["imported"]), 89)
+        self.assertEqual(res["skipped_existing"], ["vllm-ascend-10322"])
 
     def test_truncate_sleuth_kb_asof_blocks_post_cutoff_and_keeps_static_refs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -168,13 +195,22 @@ class InferenceEvalDatasetTest(unittest.TestCase):
             self.assertEqual((dest / "org" / "repo-a" / "app.py").read_text(encoding="utf-8"), "v = 1\n")
             self.assertFalse((dest / "org" / "repo-a" / ".git").exists())
 
-            # Attempting to export a snapshot that already contains the forbidden fix commit must fail.
+            # Sample-driven multi-PR leak check must block every SHA listed in fixing_pr_merge_shas.
+            multi_sample = root / "multi-pr.yaml"
+            multi_sample.write_text(
+                "id: synthetic-multi\n"
+                "expected:\n"
+                f"  fix_commit: {shas_a[1]}\n"
+                "proposed:\n"
+                "  asof_cutoff_utc: '2026-02-15T00:00:00Z'\n"
+                f"  fixing_pr_merge_shas:\n  - {shas_a[1]}\n  - {shas_b[0]}\n",
+                encoding="utf-8",
+            )
             with self.assertRaises(ValueError):
                 asof_sandbox.prepare_workspace_asof(
-                    root / "ws-leak",
-                    cutoff_utc="2026-02-15T00:00:00Z",
-                    repo_paths={"org/repo-a": mirrors / "org" / "repo-a"},
-                    forbid_shas=[shas_a[1]],
+                    root / "ws-multi-leak",
+                    sample_path=multi_sample,
+                    repo_paths={"org/repo-b": mirrors / "org" / "repo-b"},
                 )
 
 
@@ -256,7 +292,7 @@ class ObjectiveScoringTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
-        self.assertIn("DATASET PASS: 50 native Sample YAMLs verified", proc.stdout)
+        self.assertIn("DATASET PASS: 90 native Sample YAMLs verified", proc.stdout)
 
 
 if __name__ == "__main__":
