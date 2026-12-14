@@ -64,6 +64,14 @@ python3 eval/inference-v1/scripts/asof_sandbox.py prepare-repo \
   --mirror /path/to/vllm-ascend \
   --dest /tmp/run-8427/vllm-ascend \
   --pinned-sha 1e57e0683123
+
+# 可选：用 prepare-workspace 按样本 cutoff 一次性导出任意指定仓（单仓、双仓或多仓镜像目录均可），
+# 自动校验修复 commit 未混入快照历史：
+python3 eval/inference-v1/scripts/asof_sandbox.py prepare-workspace \
+  --sample eval/inference-v1/samples/vllm-ascend-8427.yaml \
+  --repo-path vllm-project/vllm-ascend=/path/to/vllm-ascend \
+  --repo-path vllm-project/vllm=/path/to/vllm \
+  --dest /tmp/run-8427/workspace
 ```
 
 ### 3.2 零同情分客观评分与配对消融

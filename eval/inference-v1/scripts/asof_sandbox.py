@@ -197,12 +197,57 @@ def stage_sleuth_asof(
     return truncate_sleuth_kb_asof(dest_dir, cutoff_utc, exclude_issue=exclude_issue)
 
 
+def _is_git_repo(path: Path) -> bool:
+    return (path / ".git").exists() or ((path / "HEAD").is_file() and (path / "objects").is_dir())
+
+
+def _discover_mirrors(mirrors_dir: Path) -> dict[str, Path]:
+    """Discover local git mirrors under `mirrors_dir` (`owner/repo` or flat `<repo>`)."""
+    if not mirrors_dir.is_dir():
+        msg = f"Mirrors directory does not exist: {mirrors_dir}"
+        raise FileNotFoundError(msg)
+    found: dict[str, Path] = {}
+    for first in sorted(mirrors_dir.iterdir()):
+        if not first.is_dir() or first.name.startswith("."):
+            continue
+        if _is_git_repo(first):
+            found[first.name] = first
+            continue
+        for second in sorted(first.iterdir()):
+            if second.is_dir() and not second.name.startswith(".") and _is_git_repo(second):
+                found[f"{first.name}/{second.name}"] = second
+    return found
+
+
+def _assert_not_ancestor(mirror_repo: Path, resolved_sha: str, forbid_shas: list[str]) -> None:
+    """Reject snapshots whose history already contains any forbidden fixing commit."""
+    for sha in forbid_shas:
+        if not sha:
+            continue
+        exists = subprocess.run(
+            ["git", "-C", str(mirror_repo), "cat-file", "-e", f"{sha}^{{commit}}"],
+            capture_output=True,
+            check=False,
+        )
+        if exists.returncode != 0:
+            continue
+        anc = subprocess.run(
+            ["git", "-C", str(mirror_repo), "merge-base", "--is-ancestor", sha, resolved_sha],
+            capture_output=True,
+            check=False,
+        )
+        if anc.returncode == 0:
+            msg = f"Time-travel leak: forbidden commit {sha} is an ancestor of {resolved_sha} in {mirror_repo}"
+            raise ValueError(msg)
+
+
 def prepare_repo_asof(
     mirror_repo: Path,
     dest_dir: Path,
     *,
     cutoff_utc: str | None = None,
     pinned_sha: str | None = None,
+    forbid_shas: list[str] | None = None,
 ) -> str:
     """Export a clean history-free source snapshot at `pinned_sha` or `cutoff_utc`.
 
@@ -214,6 +259,7 @@ def prepare_repo_asof(
         dest_dir: Empty destination directory where source files are extracted.
         cutoff_utc: ISO-8601 UTC cutoff used when `pinned_sha` is omitted.
         pinned_sha: Explicit commit SHA to export; takes precedence over `cutoff_utc`.
+        forbid_shas: Optional commit SHAs forbidden from appearing in the exported ancestry.
 
     Returns:
         Resolved full 40-character commit SHA exported to `dest_dir`.
@@ -231,6 +277,8 @@ def prepare_repo_asof(
     if not resolved_sha:
         msg = f"No commit found in {mirror_repo} before {cutoff_utc!r}"
         raise ValueError(msg)
+    if forbid_shas:
+        _assert_not_ancestor(mirror_repo, resolved_sha, forbid_shas)
 
     if dest_dir.exists():
         shutil.rmtree(dest_dir)
@@ -252,6 +300,120 @@ def prepare_repo_asof(
         if archive.stdout is not None:
             archive.stdout.close()
     return resolved_sha
+
+
+def prepare_workspace_asof(
+    dest_dir: Path,
+    *,
+    cutoff_utc: str | None = None,
+    sample_path: Path | None = None,
+    mirrors_dir: Path | None = None,
+    repo_paths: dict[str, Path] | None = None,
+    include_repos: list[str] | None = None,
+    pinned_commits: dict[str, str] | None = None,
+    forbid_shas: list[str] | None = None,
+) -> dict[str, Any]:
+    """Export one or more arbitrary local repositories as history-free as-of snapshots.
+
+    Supports single-repo evaluation as well as arbitrary user-specified multi-repo mirrors
+    (e.g., `vllm-ascend` alone, `vllm-ascend + vllm`, or a full local ecosystem mirror root).
+    When `sample_path` is provided, automatically reads `asof_cutoff_utc`, `pinned_commits`,
+    and `expected.fix_commit` (for leak verification) without copying answer fields into `dest_dir`.
+
+    Args:
+        dest_dir: Destination workspace root receiving exported repos and `workspace_manifest.json`.
+        cutoff_utc: ISO-8601 UTC cutoff timestamp; optional if `sample_path` is supplied.
+        sample_path: Optional `eval/inference-v1/samples/*.yaml` supplying cutoff, pins, and fix SHA.
+        mirrors_dir: Optional directory containing git mirrors (`owner/repo` or `<repo>`).
+        repo_paths: Optional explicit mapping `repo_key -> local_git_path` for arbitrary repos.
+        include_repos: Optional filter restricting which repo keys from `mirrors_dir` are exported.
+        pinned_commits: Optional mapping `repo_key -> commit_sha` overriding `--cutoff` per repo.
+        forbid_shas: Optional commit SHAs forbidden from appearing in any exported repo ancestry.
+
+    Returns:
+        Workspace summary dict with `cutoff_utc`, `exported` (`repo_key -> sha`), and
+        `skipped_post_cutoff` (repos with no commit prior to `cutoff_utc`).
+    """
+    pins: dict[str, str] = dict(pinned_commits or {})
+    forbidden: list[str] = list(forbid_shas or [])
+    effective_cutoff = cutoff_utc
+    if sample_path is not None:
+        raw = yaml.safe_load(sample_path.read_text(encoding="utf-8"))
+        proposed = raw.get("proposed") or {}
+        expected = raw.get("expected") or {}
+        if not effective_cutoff:
+            effective_cutoff = str(proposed.get("asof_cutoff_utc") or "")
+        for key, sha in (proposed.get("pinned_commits") or {}).items():
+            pins.setdefault(str(key), str(sha))
+        fix_sha = expected.get("fix_commit")
+        if fix_sha:
+            forbidden.append(str(fix_sha))
+    if not effective_cutoff:
+        msg = "Either cutoff_utc or sample_path with asof_cutoff_utc is required."
+        raise ValueError(msg)
+
+    targets: dict[str, Path] = {}
+    if mirrors_dir is not None:
+        discovered = _discover_mirrors(mirrors_dir)
+        if include_repos:
+            missing = [r for r in include_repos if r not in discovered]
+            if missing:
+                msg = f"Requested repo(s) not found under {mirrors_dir}: {missing}"
+                raise FileNotFoundError(msg)
+            for key in include_repos:
+                targets[key] = discovered[key]
+        else:
+            targets.update(discovered)
+    if repo_paths:
+        for key, path in repo_paths.items():
+            if not _is_git_repo(path):
+                msg = f"Not a git repository: {path}"
+                raise ValueError(msg)
+            targets[key] = path
+    if not targets:
+        msg = "No repositories selected; provide --mirrors-dir and/or --repo-path."
+        raise ValueError(msg)
+
+    if dest_dir.exists():
+        shutil.rmtree(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+
+    exported: dict[str, str] = {}
+    skipped: list[str] = []
+    for key in sorted(targets.keys()):
+        mirror = targets[key]
+        pin = pins.get(key)
+        repo_dest = dest_dir.joinpath(*key.split("/"))
+        if not pin:
+            chk = subprocess.run(
+                ["git", "-C", str(mirror), "rev-list", "-1", f"--before={effective_cutoff}", "HEAD"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+            )
+            if not chk.stdout.strip():
+                skipped.append(key)
+                continue
+        sha = prepare_repo_asof(
+            mirror,
+            repo_dest,
+            cutoff_utc=effective_cutoff,
+            pinned_sha=pin,
+            forbid_shas=forbidden,
+        )
+        exported[key] = sha
+
+    summary = {
+        "cutoff_utc": effective_cutoff,
+        "exported": exported,
+        "skipped_post_cutoff": skipped,
+    }
+    (dest_dir / "workspace_manifest.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return summary
 
 
 def stage_case_input(
@@ -388,11 +550,34 @@ def _build_parser() -> argparse.ArgumentParser:
     p_kb.add_argument("--cutoff", required=True, help="ISO-8601 UTC cutoff timestamp.")
     p_kb.add_argument("--exclude-issue", type=int, default=None, help="Issue number to scrub unconditionally.")
 
-    p_repo = sub.add_parser("prepare-repo", help="Export history-free source snapshot at cutoff/SHA.")
+    p_repo = sub.add_parser("prepare-repo", help="Export a single history-free source snapshot at cutoff/SHA.")
     p_repo.add_argument("--mirror", type=Path, required=True, help="Local git repo/mirror path.")
     p_repo.add_argument("--dest", type=Path, required=True, help="Destination snapshot directory.")
     p_repo.add_argument("--cutoff", default=None, help="ISO-8601 UTC cutoff timestamp.")
     p_repo.add_argument("--pinned-sha", default=None, help="Exact commit SHA to export.")
+    p_repo.add_argument("--forbid-sha", action="append", default=[], help="Fixing commit SHA forbidden in ancestry.")
+
+    p_ws = sub.add_parser(
+        "prepare-workspace",
+        help="Export 1..N arbitrary local repos at cutoff/sample pins with zero-leak verification.",
+    )
+    p_ws.add_argument("--dest", type=Path, required=True, help="Destination workspace directory.")
+    p_ws.add_argument("--sample", type=Path, default=None, help="Optional sample YAML supplying cutoff/pins/fix SHA.")
+    p_ws.add_argument("--cutoff", default=None, help="ISO-8601 UTC cutoff timestamp (overrides sample when set).")
+    p_ws.add_argument("--mirrors-dir", type=Path, default=None, help="Root dir of local mirrors (owner/repo).")
+    p_ws.add_argument("--repo", action="append", default=[], help="Filter specific owner/repo key(s) from mirrors-dir.")
+    p_ws.add_argument(
+        "--repo-path",
+        action="append",
+        default=[],
+        help="Explicit repo mapping `owner/repo=/abs/path` (repeatable for arbitrary local repos).",
+    )
+    p_ws.add_argument(
+        "--forbid-sha",
+        action="append",
+        default=[],
+        help="Extra fixing commit SHA forbidden in ancestry.",
+    )
 
     p_imp = sub.add_parser("import-to-sleuth", help="Import inference-v1 samples into native SampleStore.")
     p_imp.add_argument("--samples-dir", type=Path, default=PACK_DIR / "samples")
@@ -413,8 +598,32 @@ def main(argv: list[str] | None = None) -> int:
         stats = stage_sleuth_asof(args.source, args.dest, args.cutoff, exclude_issue=args.exclude_issue)
         print(json.dumps(stats, ensure_ascii=False))
     elif args.cmd == "prepare-repo":
-        sha = prepare_repo_asof(args.mirror, args.dest, cutoff_utc=args.cutoff, pinned_sha=args.pinned_sha)
+        sha = prepare_repo_asof(
+            args.mirror,
+            args.dest,
+            cutoff_utc=args.cutoff,
+            pinned_sha=args.pinned_sha,
+            forbid_shas=args.forbid_sha,
+        )
         print(json.dumps({"resolved_sha": sha, "dest": str(args.dest)}, ensure_ascii=False))
+    elif args.cmd == "prepare-workspace":
+        repo_paths: dict[str, Path] = {}
+        for spec in args.repo_path:
+            if "=" not in spec:
+                msg = f"--repo-path must use `owner/repo=/path` format, got {spec!r}"
+                raise ValueError(msg)
+            key, raw_path = spec.split("=", 1)
+            repo_paths[key.strip()] = Path(raw_path.strip())
+        summary = prepare_workspace_asof(
+            args.dest,
+            cutoff_utc=args.cutoff,
+            sample_path=args.sample,
+            mirrors_dir=args.mirrors_dir,
+            repo_paths=repo_paths or None,
+            include_repos=args.repo or None,
+            forbid_shas=args.forbid_sha,
+        )
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
     elif args.cmd == "import-to-sleuth":
         res = import_to_sleuth_store(
             args.samples_dir,

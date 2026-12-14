@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,83 @@ class InferenceEvalDatasetTest(unittest.TestCase):
             tree_text = (ws / "triage-tree.yaml").read_text(encoding="utf-8")
             self.assertIn("VLLM-ASC-1000", tree_text)
             self.assertNotIn("VLLM-ASC-9999", tree_text)
+
+    def test_prepare_workspace_asof_exports_arbitrary_repos_and_blocks_fix_leak(self) -> None:
+        def _init_repo(repo_dir: Path, commits: list[tuple[str, str, str]]) -> list[str]:
+            repo_dir.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "-C", str(repo_dir), "init", "-q"], check=True)
+            shas: list[str] = []
+            for fname, content, dt in commits:
+                (repo_dir / fname).write_text(content, encoding="utf-8")
+                subprocess.run(["git", "-C", str(repo_dir), "add", fname], check=True)
+                env = {
+                    **os.environ,
+                    "GIT_AUTHOR_NAME": "test",
+                    "GIT_AUTHOR_EMAIL": "test@example.com",
+                    "GIT_COMMITTER_NAME": "test",
+                    "GIT_COMMITTER_EMAIL": "test@example.com",
+                    "GIT_AUTHOR_DATE": dt,
+                    "GIT_COMMITTER_DATE": dt,
+                }
+                subprocess.run(
+                    ["git", "-C", str(repo_dir), "commit", "-q", "-m", f"add {fname}"],
+                    env=env,
+                    check=True,
+                )
+                rev = subprocess.run(
+                    ["git", "-C", str(repo_dir), "rev-parse", "HEAD"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    check=True,
+                )
+                shas.append(rev.stdout.strip())
+            return shas
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            mirrors = root / "mirrors"
+            shas_a = _init_repo(
+                mirrors / "org" / "repo-a",
+                [
+                    ("app.py", "v = 1\n", "2026-01-01T00:00:00Z"),
+                    ("app.py", "v = 2  # fix\n", "2026-02-01T00:00:00Z"),
+                ],
+            )
+            shas_b = _init_repo(
+                mirrors / "org" / "repo-b",
+                [("lib.py", "x = 1\n", "2026-01-10T00:00:00Z")],
+            )
+            _init_repo(
+                mirrors / "org" / "repo-future",
+                [("new.py", "y = 1\n", "2026-03-01T00:00:00Z")],
+            )
+            extra = root / "standalone-repo"
+            shas_extra = _init_repo(extra, [("extra.py", "z = 1\n", "2026-01-05T00:00:00Z")])
+
+            dest = root / "ws"
+            summary = asof_sandbox.prepare_workspace_asof(
+                dest,
+                cutoff_utc="2026-01-15T00:00:00Z",
+                mirrors_dir=mirrors,
+                repo_paths={"custom/extra": extra},
+                forbid_shas=[shas_a[1]],
+            )
+            self.assertEqual(summary["exported"]["org/repo-a"], shas_a[0])
+            self.assertEqual(summary["exported"]["org/repo-b"], shas_b[0])
+            self.assertEqual(summary["exported"]["custom/extra"], shas_extra[0])
+            self.assertEqual(summary["skipped_post_cutoff"], ["org/repo-future"])
+            self.assertEqual((dest / "org" / "repo-a" / "app.py").read_text(encoding="utf-8"), "v = 1\n")
+            self.assertFalse((dest / "org" / "repo-a" / ".git").exists())
+
+            # Attempting to export a snapshot that already contains the forbidden fix commit must fail.
+            with self.assertRaises(ValueError):
+                asof_sandbox.prepare_workspace_asof(
+                    root / "ws-leak",
+                    cutoff_utc="2026-02-15T00:00:00Z",
+                    repo_paths={"org/repo-a": mirrors / "org" / "repo-a"},
+                    forbid_shas=[shas_a[1]],
+                )
 
 
 class ObjectiveScoringTest(unittest.TestCase):
