@@ -1,27 +1,27 @@
 {
   "dataset_name": "ascend-sleuth-inference-eval",
-  "version": "v1.0",
-  "generated_at": "2026-12-14T02:34:07+00:00",
-  "case_count": 30,
+  "version": "v1.1",
+  "generated_at": "2026-12-14T03:53:36+00:00",
+  "case_count": 50,
   "summary": {
     "by_root_cause_axis": {
-      "dist": 5,
-      "model": 7,
-      "ops": 7,
-      "pd": 3,
-      "runtime": 8
+      "dist": 10,
+      "model": 10,
+      "ops": 10,
+      "pd": 10,
+      "runtime": 10
     },
     "by_sleuth_category": {
-      "interrupt": 23,
-      "performance": 3,
-      "precision": 4
+      "interrupt": 34,
+      "performance": 5,
+      "precision": 11
     },
     "by_difficulty": {
-      "hard": 7,
-      "medium": 7,
-      "routine": 16
+      "hard": 18,
+      "medium": 15,
+      "routine": 17
     },
-    "title_spoiler_risk_count": 11
+    "title_spoiler_risk_count": 18
   },
   "cases": [
     {
@@ -47,6 +47,50 @@
       "fixing_pr_merge_sha": "bf171525f2b3709571cab393e300e0609ecb9006"
     },
     {
+      "id": "vllm-ascend-1043",
+      "issue_number": 1043,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/1043",
+      "sample_file": "samples/vllm-ascend-1043.yaml",
+      "sample_sha256": "6b826e5742e94379e6f4d7303d205bd03fd53d278a637e16f2a8f1785249649a",
+      "namespace": "inference/vllm-ascend",
+      "category": "precision",
+      "root_cause_axis": "runtime",
+      "difficulty": "hard",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2025-06-03T01:57:36Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "92bc5576d889"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#1483"
+      ],
+      "fixing_pr_merged_at": "2025-06-28T01:38:52Z",
+      "fixing_pr_merge_sha": "5f4391652f4a62d791fa4b9dfa3fc9d802d5a250"
+    },
+    {
+      "id": "vllm-ascend-1170",
+      "issue_number": 1170,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/1170",
+      "sample_file": "samples/vllm-ascend-1170.yaml",
+      "sample_sha256": "bf671c8c80fa9490ab66741da2aaf4d511d51447de8b352f9f20a63e49d21075",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "dist",
+      "difficulty": "medium",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2025-06-11T07:22:19Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "e46dc142bf11"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#1235"
+      ],
+      "fixing_pr_merged_at": "2025-06-16T15:09:53Z",
+      "fixing_pr_merge_sha": "96fa7ff63b6866d1a13f821d7005eebbb1914183"
+    },
+    {
       "id": "vllm-ascend-1368",
       "issue_number": 1368,
       "repo": "vllm-project/vllm-ascend",
@@ -67,6 +111,28 @@
       ],
       "fixing_pr_merged_at": "2025-07-06T07:29:36Z",
       "fixing_pr_merge_sha": "c58accc15e2a4e8a672c754035168a09ccf421f6"
+    },
+    {
+      "id": "vllm-ascend-1369",
+      "issue_number": 1369,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/1369",
+      "sample_file": "samples/vllm-ascend-1369.yaml",
+      "sample_sha256": "cfbf7113a0b3ae46587bed8443c7f457bce3155210f08840922c74c1bbd0bc1e",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "ops",
+      "difficulty": "medium",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2025-06-23T08:41:33Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "08cfc7cb4bd1"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#1844"
+      ],
+      "fixing_pr_merged_at": "2025-07-31T12:08:45Z",
+      "fixing_pr_merge_sha": "4c8842da659b31af8aad1905b8d7a4f0736283ea"
     },
     {
       "id": "vllm-ascend-1895",
@@ -111,6 +177,28 @@
       ],
       "fixing_pr_merged_at": "2025-07-31T01:03:27Z",
       "fixing_pr_merge_sha": "72eceff94d8f31022ad5160e590fbd8c7163967c"
+    },
+    {
+      "id": "vllm-ascend-3024",
+      "issue_number": 3024,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/3024",
+      "sample_file": "samples/vllm-ascend-3024.yaml",
+      "sample_sha256": "72ef5f15fefd702a2ef06dffcf5d171440f1140212e24b29311fe206a2358d21",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "model",
+      "difficulty": "medium",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2025-09-19T02:16:14Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "0c04bf1e3692"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#3187"
+      ],
+      "fixing_pr_merged_at": "2025-09-28T10:09:26Z",
+      "fixing_pr_merge_sha": "68c5401ad613d3a946157ba6a7c7c4636b210f02"
     },
     {
       "id": "vllm-ascend-3548",
@@ -179,6 +267,28 @@
       "fixing_pr_merge_sha": "71e9b379c84d4d68764fcda4ef833e21884f8341"
     },
     {
+      "id": "vllm-ascend-4497",
+      "issue_number": 4497,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/4497",
+      "sample_file": "samples/vllm-ascend-4497.yaml",
+      "sample_sha256": "c9c4161924173ba5a3aa8ba839e8399ddcb2e5a2425a25f234c52d7d3416a692",
+      "namespace": "inference/vllm-ascend",
+      "category": "precision",
+      "root_cause_axis": "ops",
+      "difficulty": "hard",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2025-11-27T07:50:07Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "84d7f5a10d4e"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#4484"
+      ],
+      "fixing_pr_merged_at": "2025-12-08T11:19:17Z",
+      "fixing_pr_merge_sha": "9766cf91288912f6abbfdf3009c27006a7144540"
+    },
+    {
       "id": "vllm-ascend-4519",
       "issue_number": 4519,
       "repo": "vllm-project/vllm-ascend",
@@ -221,6 +331,28 @@
       ],
       "fixing_pr_merged_at": "2025-12-16T01:14:06Z",
       "fixing_pr_merge_sha": "5e0ada539515eacd6c873ed7eb95772f677a8889"
+    },
+    {
+      "id": "vllm-ascend-4992",
+      "issue_number": 4992,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/4992",
+      "sample_file": "samples/vllm-ascend-4992.yaml",
+      "sample_sha256": "6baf9e997e8e451645cc00b034c7bc82101cc5bfd1ad640c5fbcb5d95e1fd6b6",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "model",
+      "difficulty": "medium",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2025-12-13T12:16:25Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "0f92d34a7073"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#5151"
+      ],
+      "fixing_pr_merged_at": "2025-12-23T02:46:54Z",
+      "fixing_pr_merge_sha": "9a79cbaecbe351094dc894398d3852f05efc6dd8"
     },
     {
       "id": "vllm-ascend-5399",
@@ -287,6 +419,28 @@
       ],
       "fixing_pr_merged_at": "2026-03-23T06:23:00Z",
       "fixing_pr_merge_sha": "5c0d02f6894ccb118e963fe654963a4e638d37ff"
+    },
+    {
+      "id": "vllm-ascend-7408",
+      "issue_number": 7408,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/7408",
+      "sample_file": "samples/vllm-ascend-7408.yaml",
+      "sample_sha256": "48dcc46d2faca5a2d3243c5667613b31d9d95fe61657dcd8d915b8f600bb41fc",
+      "namespace": "inference/vllm-ascend",
+      "category": "precision",
+      "root_cause_axis": "dist",
+      "difficulty": "hard",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2026-03-18T04:07:41Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "c7157af8f7c6"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#7470"
+      ],
+      "fixing_pr_merged_at": "2026-03-20T07:22:55Z",
+      "fixing_pr_merge_sha": "4e6dbe0956343d767d738547762be1aa162ef9bf"
     },
     {
       "id": "vllm-ascend-7598",
@@ -399,6 +553,28 @@
       "fixing_pr_merge_sha": "8af40e3c23c107b9a3bf2b9aa20de68d9584eaa1"
     },
     {
+      "id": "vllm-ascend-9478",
+      "issue_number": 9478,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/9478",
+      "sample_file": "samples/vllm-ascend-9478.yaml",
+      "sample_sha256": "c3556cfd52e09b5a5543dc254a9594ea635e4c6e25a57ecce4a9920583c7be28",
+      "namespace": "inference/vllm-ascend",
+      "category": "precision",
+      "root_cause_axis": "dist",
+      "difficulty": "hard",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2026-05-22T22:35:58Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "7e817f291bc2"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#9497"
+      ],
+      "fixing_pr_merged_at": "2026-05-28T03:44:26Z",
+      "fixing_pr_merge_sha": "b3da374f6489d77a6f6a54c4a885ceb25d45c4fc"
+    },
+    {
       "id": "vllm-ascend-9518",
       "issue_number": 9518,
       "repo": "vllm-project/vllm-ascend",
@@ -419,6 +595,50 @@
       ],
       "fixing_pr_merged_at": "2026-05-28T08:22:51Z",
       "fixing_pr_merge_sha": "61d2e0021fcaf66c9fa410d880101d3a1e2129a8"
+    },
+    {
+      "id": "vllm-ascend-9891",
+      "issue_number": 9891,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/9891",
+      "sample_file": "samples/vllm-ascend-9891.yaml",
+      "sample_sha256": "8c1ef71c741c20ba9e00711629072f7d203b886cd78cb0222a3b43be64de0d0f",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "runtime",
+      "difficulty": "medium",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2026-06-02T09:39:00Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "85b678c47589"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#9911"
+      ],
+      "fixing_pr_merged_at": "2026-06-05T02:10:24Z",
+      "fixing_pr_merge_sha": "4de0a9e58801bec758ff2d74776f8df8c4aa14a2"
+    },
+    {
+      "id": "vllm-ascend-10001",
+      "issue_number": 10001,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/10001",
+      "sample_file": "samples/vllm-ascend-10001.yaml",
+      "sample_sha256": "d20ca50b3f94abe924826153955926db9f7357a63691d367bbf0a67593feb745",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "dist",
+      "difficulty": "hard",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2026-06-04T07:24:26Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "3ca55109d305"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#10026"
+      ],
+      "fixing_pr_merged_at": "2026-06-18T01:16:32Z",
+      "fixing_pr_merge_sha": "2d81d770bf509075ed7891c2ca445918e9805805"
     },
     {
       "id": "vllm-ascend-10204",
@@ -619,6 +839,72 @@
       "fixing_pr_merge_sha": "52ba694bb6cb4e1a7aae79c0c5023a4c164862d3"
     },
     {
+      "id": "vllm-ascend-16460",
+      "issue_number": 16460,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/16460",
+      "sample_file": "samples/vllm-ascend-16460.yaml",
+      "sample_sha256": "4eded175d9a596f2b7b1a9a20187fcf90ca4842a3db53653c44e5f7bd7b72479",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "pd",
+      "difficulty": "medium",
+      "title_spoiler_risk": true,
+      "asof_cutoff_utc": "2026-09-13T12:40:13Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "660c4582aa58"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#16461"
+      ],
+      "fixing_pr_merged_at": "2026-10-12T15:04:13Z",
+      "fixing_pr_merge_sha": "8194eceae4a86366bea75309baa22fea4993da8a"
+    },
+    {
+      "id": "vllm-ascend-16517",
+      "issue_number": 16517,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/16517",
+      "sample_file": "samples/vllm-ascend-16517.yaml",
+      "sample_sha256": "a52a017ae305376bfb233e9f0f1702119fd6304085345013b53dbc1f42ec599b",
+      "namespace": "inference/vllm-ascend",
+      "category": "performance",
+      "root_cause_axis": "pd",
+      "difficulty": "medium",
+      "title_spoiler_risk": true,
+      "asof_cutoff_utc": "2026-09-14T08:52:06Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "d23a1372375b"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#16864"
+      ],
+      "fixing_pr_merged_at": "2026-09-22T04:07:22Z",
+      "fixing_pr_merge_sha": "86ac840b97a9a0b8a6eac6c53b5987e8c8ce2517"
+    },
+    {
+      "id": "vllm-ascend-17359",
+      "issue_number": 17359,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/17359",
+      "sample_file": "samples/vllm-ascend-17359.yaml",
+      "sample_sha256": "03b99df2c08f949d4a62d9dc3b2cf32119162b77554a2ce7315e349997393082",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "model",
+      "difficulty": "routine",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2026-09-23T06:22:18Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "972fcd5c974d"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#17360"
+      ],
+      "fixing_pr_merged_at": "2026-09-23T09:40:11Z",
+      "fixing_pr_merge_sha": "edd52cb3620bbd119013a146d95dbddcc8254124"
+    },
+    {
       "id": "vllm-ascend-18166",
       "issue_number": 18166,
       "repo": "vllm-project/vllm-ascend",
@@ -663,6 +949,28 @@
       "fixing_pr_merge_sha": "9df8e7fcb0733e52e7a6b4d37aaf95bd00fd8964"
     },
     {
+      "id": "vllm-ascend-19065",
+      "issue_number": 19065,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/19065",
+      "sample_file": "samples/vllm-ascend-19065.yaml",
+      "sample_sha256": "8cba48a580d47c41b3baddb32fca29f6d0a9014d24c26127eb2b0543f86d6035",
+      "namespace": "inference/vllm-ascend",
+      "category": "precision",
+      "root_cause_axis": "pd",
+      "difficulty": "hard",
+      "title_spoiler_risk": true,
+      "asof_cutoff_utc": "2026-10-17T06:22:40Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "93f8d0fcacde"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#23135"
+      ],
+      "fixing_pr_merged_at": "2026-11-28T12:15:38Z",
+      "fixing_pr_merge_sha": "21859ebf6069bfa6f21278a3f62ef7d8c6a69210"
+    },
+    {
       "id": "vllm-ascend-19176",
       "issue_number": 19176,
       "repo": "vllm-project/vllm-ascend",
@@ -683,6 +991,138 @@
       ],
       "fixing_pr_merged_at": "2026-10-19T12:11:14Z",
       "fixing_pr_merge_sha": "145ffa13d72ad48f8625ee08b45ed6c10bb79a3b"
+    },
+    {
+      "id": "vllm-ascend-20160",
+      "issue_number": 20160,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/20160",
+      "sample_file": "samples/vllm-ascend-20160.yaml",
+      "sample_sha256": "af8cb62716f0a7e72b6e9253fee06259e084aee622c206924c90162638ee61cb",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "pd",
+      "difficulty": "medium",
+      "title_spoiler_risk": true,
+      "asof_cutoff_utc": "2026-10-29T00:34:49Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "e8a6393dda93"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#20213"
+      ],
+      "fixing_pr_merged_at": "2026-11-02T08:16:02Z",
+      "fixing_pr_merge_sha": "bf2adf65130ffd6b7bb3ef77ba2b50122d6a62fe"
+    },
+    {
+      "id": "vllm-ascend-21926",
+      "issue_number": 21926,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/21926",
+      "sample_file": "samples/vllm-ascend-21926.yaml",
+      "sample_sha256": "e9f7f741095cce0c58d958babaa9201dea5ec6cd9cab77147efe48e8680d0620",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "pd",
+      "difficulty": "hard",
+      "title_spoiler_risk": true,
+      "asof_cutoff_utc": "2026-11-16T02:25:52Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "46c3264a2f69"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#21940"
+      ],
+      "fixing_pr_merged_at": "2026-11-28T02:10:01Z",
+      "fixing_pr_merge_sha": "684b6880f4c60332df9d3cc6ce7fb61131290001"
+    },
+    {
+      "id": "vllm-ascend-22416",
+      "issue_number": 22416,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/22416",
+      "sample_file": "samples/vllm-ascend-22416.yaml",
+      "sample_sha256": "3dc9109558686aa29f3527fe945cd03359db8325d64883e1de8716da2374784e",
+      "namespace": "inference/vllm-ascend",
+      "category": "precision",
+      "root_cause_axis": "dist",
+      "difficulty": "hard",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2026-11-19T04:15:59Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "b64139a5ec48"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#22453"
+      ],
+      "fixing_pr_merged_at": "2026-11-25T13:40:02Z",
+      "fixing_pr_merge_sha": "0f63cfa1a52225f301ffd4a335b8daa3028c283f"
+    },
+    {
+      "id": "vllm-ascend-22798",
+      "issue_number": 22798,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/22798",
+      "sample_file": "samples/vllm-ascend-22798.yaml",
+      "sample_sha256": "08111f16abf0e8f985bed5031c3ca5b789aa0da60e27abc86bd83d579909387d",
+      "namespace": "inference/vllm-ascend",
+      "category": "precision",
+      "root_cause_axis": "pd",
+      "difficulty": "hard",
+      "title_spoiler_risk": false,
+      "asof_cutoff_utc": "2026-11-22T16:16:35Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "c12397a088f7"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#23195"
+      ],
+      "fixing_pr_merged_at": "2026-11-26T12:06:48Z",
+      "fixing_pr_merge_sha": "c7951172bb297cf6ff5b34fb69940a08918d20cf"
+    },
+    {
+      "id": "vllm-ascend-24146",
+      "issue_number": 24146,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/24146",
+      "sample_file": "samples/vllm-ascend-24146.yaml",
+      "sample_sha256": "498d447595c192bc0c8f5fd3ce44db782fabe191def0562540cd7361452d676e",
+      "namespace": "inference/vllm-ascend",
+      "category": "performance",
+      "root_cause_axis": "ops",
+      "difficulty": "hard",
+      "title_spoiler_risk": true,
+      "asof_cutoff_utc": "2026-12-01T13:54:13Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "f90f33cc3d29"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#23353"
+      ],
+      "fixing_pr_merged_at": "2026-12-02T08:41:50Z",
+      "fixing_pr_merge_sha": "ece89b061b5cce1da458def0d36b8a6793a3af77"
+    },
+    {
+      "id": "vllm-ascend-24377",
+      "issue_number": 24377,
+      "repo": "vllm-project/vllm-ascend",
+      "source_url": "https://github.com/vllm-project/vllm-ascend/issues/24377",
+      "sample_file": "samples/vllm-ascend-24377.yaml",
+      "sample_sha256": "29c6f506383b9bc0cc04dcccaf538933d6c784a1e844a12e38df52fc4bb5805d",
+      "namespace": "inference/vllm-ascend",
+      "category": "interrupt",
+      "root_cause_axis": "pd",
+      "difficulty": "hard",
+      "title_spoiler_risk": true,
+      "asof_cutoff_utc": "2026-12-02T20:45:56Z",
+      "pinned_commits": {
+        "vllm-project/vllm-ascend": "235cbb71af8b"
+      },
+      "fixing_pr_refs": [
+        "vllm-project/vllm-ascend#24418"
+      ],
+      "fixing_pr_merged_at": "2026-12-03T11:28:11Z",
+      "fixing_pr_merge_sha": "5cbd8476cc6e81a7c5927d94b8cdfa54cd922b9e"
     }
   ]
 }

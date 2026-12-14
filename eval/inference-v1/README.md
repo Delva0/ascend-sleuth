@@ -1,6 +1,6 @@
 # eval/inference-v1 —— 推理故障诊断评估集
 
-`eval/inference-v1/` 是挂载在 `eval/inference-v1` 独立分支上的昇腾推理故障诊断评估包，面向 `ascend-sleuth` 维护者与评测接入方。全量 30 道样本均取材于 `vllm-project/vllm-ascend` 已合入修复 PR 的真实故障，**与主干现有 `knowledge/` 及 `eval/*` 零重合**，全部通过 [scripts/evolve/contracts.py](../../scripts/evolve/contracts.py) 的原生 `Sample` 契约校验，且附带历史时间截断（`as-of`）与零同情分客观评分工具。
+`eval/inference-v1/` 是挂载在 `eval/inference-v1` 独立分支上的昇腾推理故障诊断评估包，面向 `ascend-sleuth` 维护者与评测接入方。全量 50 道样本均取材于 `vllm-project/vllm-ascend` 已合入修复 PR 的真实故障，**与主干现有 `knowledge/` 及 `eval/*` 零重合**，全部通过 [scripts/evolve/contracts.py](../../scripts/evolve/contracts.py) 的原生 `Sample` 契约校验，且附带历史时间截断（`as-of`）与零同情分客观评分工具。
 
 本目录与主干现有 `eval/samples/`、`eval/holdout.yaml`、`eval/scorecard.yaml`、`eval/test-stage.yaml` 保持物理隔离，不改动任何既有门控基线；需要吸收入主干 `field` 或 `core` 池时，可通过内置脚本一键导入。
 
@@ -8,7 +8,7 @@
 
 前提：Python 3.10+ 且已安装 `pyyaml`（与主干 `kb-checks` CI 相同）。
 
-在仓库根目录执行数据集全量体检（校验 30 条样本 schema、SHA-256、`as-of` 时间先后以及与主干 `knowledge/`、`eval/` 零重合）：
+在仓库根目录执行数据集全量体检（校验 50 条样本 schema、SHA-256、`as-of` 时间先后以及与主干 `knowledge/`、`eval/` 零重合）：
 
 ```bash
 python3 eval/inference-v1/scripts/score_objective.py check-dataset
@@ -17,7 +17,7 @@ python3 eval/inference-v1/scripts/score_objective.py check-dataset
 预期输出：
 
 ```text
-DATASET PASS: 30 native Sample YAMLs verified (0 schema errors, 0 time-travel leaks, 0 KB/eval overlaps).
+DATASET PASS: 50 native Sample YAMLs verified (0 schema errors, 0 time-travel leaks, 0 KB/eval overlaps).
 ```
 
 运行本包自带单元测试：
@@ -32,14 +32,14 @@ python3 -m unittest discover -s eval/inference-v1/tests -p 'test_*.py' -v
 
 | 根因维度 (`root_cause_axis`) | 题数 | 代表场景 |
 |---|---:|---|
-| `runtime` | 8 | ACLGraph 自定义算子捕获、LoRA base 请求崩溃、单卡多实例 HBM 统计、均衡调度挂死、静态算子缓存复用 |
-| `ops` | 7 | GatherV3 OOB、Triton CoreDim 越界、RMSNorm 精度退化、MLAPO 并发约束、MoE 枚举激活精度、QLI 300K 越界、GDN fp16 崩 |
-| `model` | 7 | 多模态 MoE 判定、Omni 视觉自定义算子、DeepSeek/Qwen3.5 MTP 捕获与 310P 适配、GDN 单 token、Gemma-4 KV 压缩 |
-| `dist` | 5 | Qwen3-235B MoE 图模式、DotsOCR TP>1 QKV 切分乱码、LoRA+TP+ACLGraph、3D1D 越界 token、DeepSeek V4.1 EPLB |
-| `pd` | 3 | Mooncake 传输失败后精度污染、AscendStore 分层加载崩溃、KV Pool + 前缀缓存 TTFT 劣化 |
+| `runtime` | 10 | ACLGraph 自定义算子捕获、V1 `prompt_logprobs` 缺失致 `ceval` 掉点、usage 统计字段丢失、单卡多实例 HBM 统计、均衡调度挂死 |
+| `ops` | 10 | GatherV3 OOB、M-RoPE 非连续张量乱码、SuperKernel 串行化 Cube/Vector 性能回退、TorchAir MLA 分支未绑定、Triton/QLI 越界 |
+| `model` | 10 | 多模态 MoE/XD-RoPE 适配、EAGLE3 高并发掩码越界、FP32 视觉/Embedding C8 误拦、DeepSeek/Qwen3.5 MTP 捕获、Gemma-4 KV 压缩 |
+| `dist` | 10 | DSV4.1 PCP 前缀命中 SWA 重放异常、Qwen3-Next PCP+图模式复读、EPLB 冗余专家未加载掉点、DSA-CP A5 算子缺失、DP rank 初始化崩溃 |
+| `pd` | 10 | Mooncake 传输失败精度污染、C8 静态 V-scale 尾部污染、Memcache 同步加载与清零竞态、Layerwise 预取会话提前关闭、负载均衡代理负分倾斜 |
 
-- **按 `ascend-sleuth` 性质分布**：`interrupt` 23 · `precision` 4 · `performance` 3
-- **按难度梯度分布**：`hard` 7 · `medium` 7 · `routine` 16（避免仅含极端难题或仅含简单题的分布偏置）
+- **按 `ascend-sleuth` 性质分布**：`interrupt` 34 · `precision` 11 · `performance` 5
+- **按难度梯度分布**：`hard` 18 · `medium` 15 · `routine` 17（5 根因轴严格各 10 题，覆盖高难、中难与常规故障梯度）
 
 ## 3 核心工作流
 

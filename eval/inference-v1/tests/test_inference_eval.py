@@ -36,12 +36,16 @@ def _verdict(**overrides: object) -> dict[str, object]:
 class InferenceEvalDatasetTest(unittest.TestCase):
     """Verify dataset integrity, native Sample schema compliance, and zero KB/eval overlap."""
 
-    def test_dataset_audit_passes_with_30_unique_samples(self) -> None:
+    def test_dataset_audit_passes_with_50_unique_samples(self) -> None:
         errors = score_objective.audit_dataset(PACK_DIR, REPO_ROOT)
         self.assertEqual(errors, [])
         manifest = json.loads((PACK_DIR / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["case_count"], 30)
-        self.assertEqual(len(manifest["cases"]), 30)
+        self.assertEqual(manifest["case_count"], 50)
+        self.assertEqual(len(manifest["cases"]), 50)
+        self.assertEqual(
+            manifest["summary"]["by_root_cause_axis"],
+            {"dist": 10, "model": 10, "ops": 10, "pd": 10, "runtime": 10},
+        )
 
     def test_stage_case_input_hides_answers_and_title_by_default(self) -> None:
         sample_path = PACK_DIR / "samples" / "vllm-ascend-8427.yaml"
@@ -174,7 +178,7 @@ class ObjectiveScoringTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
-        self.assertIn("DATASET PASS: 30 native Sample YAMLs verified", proc.stdout)
+        self.assertIn("DATASET PASS: 50 native Sample YAMLs verified", proc.stdout)
 
 
 if __name__ == "__main__":
