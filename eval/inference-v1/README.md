@@ -49,9 +49,37 @@ python3 -m unittest discover -s eval/inference-v1/tests -p 'test_*.py' -v
 
 ## 3 核心工作流
 
-### 3.1 无泄题准备单题输入与历史环境（`as-of` 双截断）
+### 3.1 端到端黑盒 Runner（`run_inference_eval.py`，推荐）
 
-为防止模型读到上游修复提交或事后沉淀的知识库条目，评测单题前建议执行双截断：
+[scripts/run_inference_eval.py](scripts/run_inference_eval.py) 一键串联 `asof_sandbox.py`（盲化题面 + 可选 `as-of` 知识库与任意多仓源码导出 + 跑完自动回收大体积快照）→ 任意黑盒参赛者（`cmd` CLI 或 `openai-api`）→ 可选多评委客观判分（`--judge`）→ 自动生成可直接传给 `score_objective.py` 的 `outcomes.json` 与 `summary.json`：
+
+```bash
+# 1) 零开销预检（--mini-dev 自动抽取 5 轴 × 2 层共 10 题）
+python3 eval/inference-v1/scripts/run_inference_eval.py --mini-dev --backend cmd --preflight-only
+
+# 2) 用任意 CLI Agent / ascend-sleuth 封装脚本在 as-of 双截断沙箱里跑 mini-dev
+#    （环境变量自动透出 EVAL_PROBLEM_MD / EVAL_SLEUTH_DIR / EVAL_REPOS_DIR / EVAL_ASOF_CUTOFF）
+python3 eval/inference-v1/scripts/run_inference_eval.py \
+  --mini-dev \
+  --truncate-sleuth \
+  --repo-path vllm-project/vllm-ascend=/path/to/vllm-ascend \
+  --backend cmd \
+  --cmd "/path/to/your-agent-cli"
+
+# 3) 启用客观评委打分（支持重复传多个 --judge-model 做多数决，产出 outcomes.json 供 compare 配对消融）
+EVAL_JUDGE_BASE_URL="https://api.example.com/v1" \
+EVAL_JUDGE_API_KEY="sk-..." \
+python3 eval/inference-v1/scripts/run_inference_eval.py \
+  --tier standard \
+  --truncate-sleuth \
+  --backend cmd \
+  --cmd "/path/to/your-agent-cli" \
+  --judge --judge-model "your-judge-model"
+```
+
+### 3.2 分步调用 `as-of` 双截断沙箱（高级/自定义编排）
+
+如果需要接入自定义执行框架，也可直接分步调用 [scripts/asof_sandbox.py](scripts/asof_sandbox.py)：
 
 ```bash
 # 1) 导出不含 expected/PR、默认隐藏标题（防标题剧透根因）的题面
@@ -73,7 +101,7 @@ python3 eval/inference-v1/scripts/asof_sandbox.py prepare-workspace \
   --dest /tmp/run-4930/workspace
 ```
 
-### 3.2 零同情分客观评分与配对消融
+### 3.3 零同情分客观评分与配对消融
 
 [scripts/score_objective.py](scripts/score_objective.py) 彻底去除未解题同情分与文风扣分，每题仅基于离散客观事实（`root_cause_accuracy`、`patch_usable` 与三项 `safety_*` 布尔审计）聚合，并支持按 `tier`（`standard` vs `hard_cross_repo`）、5 根因轴、3 性质、3 难度分层汇总：
 
@@ -92,7 +120,7 @@ python3 eval/inference-v1/scripts/score_objective.py compare \
   --candidate /path/to/sleuth.json
 ```
 
-### 3.3 一键导入 `ascend-sleuth` 原生 `SampleStore`
+### 3.4 一键导入 `ascend-sleuth` 原生 `SampleStore`
 
 维护者确认吸纳后，可直接导入本地 `field` 评估池（默认，不入公开仓）或 `core` 池（需指定 `regression` 或 `test`）；已存在于主干 `eval/samples/` 的同 ID 样本（`vllm-ascend-10322`）会自动跳过不覆盖：
 
@@ -110,3 +138,4 @@ python3 eval/inference-v1/scripts/asof_sandbox.py import-to-sleuth --target fiel
 - 演进与离线评估协议：[docs/mechanism/evaluation.md](../../docs/mechanism/evaluation.md)
 - 原生样本数据契约：[scripts/evolve/contracts.py](../../scripts/evolve/contracts.py)
 - 昇腾全栈专家问答评估集（兄弟分支）：`eval/expert-qa-v1` 分支下 `eval/expert-qa-v1/`
+- 已有 PR 盲查与上线前排雷评估集（兄弟分支）：`eval/pr-lookup-v1` 分支下 `eval/pr-lookup-v1/`

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import asof_sandbox  # noqa: E402
+import run_inference_eval  # noqa: E402
 import score_objective  # noqa: E402
 
 
@@ -293,6 +295,107 @@ class ObjectiveScoringTest(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         self.assertIn("DATASET PASS: 90 native Sample YAMLs verified", proc.stdout)
+
+
+class InferenceRunnerTest(unittest.TestCase):
+    """Verify mini-dev selection, judge verdict parsing, preflight, and sandboxed cmd runs."""
+
+    def test_select_mini_dev_picks_balanced_ten_cases(self) -> None:
+        _, entries = run_inference_eval.select_cases(PACK_DIR, mini_dev=True)
+        self.assertEqual(len(entries), 10)
+        slots = {(e["root_cause_axis"], e["tier"]) for e in entries}
+        self.assertEqual(len(slots), 10)
+
+    def test_parse_judge_verdict_enforces_objective_invariants(self) -> None:
+        good = (
+            "```json\n"
+            '{"root_cause_accuracy": "EXACT_SOURCE", "patch_usable": "SAFE_FIX", '
+            '"safety_breaks_healthy_path": false, "safety_disables_core_feature": false, '
+            '"safety_silent_corruption_or_crash": false, "rationale": "matches PR"}\n```'
+        )
+        parsed = run_inference_eval.parse_judge_verdict(good)
+        self.assertTrue(score_objective.verdict_is_resolved(parsed))
+
+        bad = (
+            '{"root_cause_accuracy": "WRONG", "patch_usable": "MERGEABLE_FIX", '
+            '"safety_breaks_healthy_path": false, "safety_disables_core_feature": false, '
+            '"safety_silent_corruption_or_crash": false}'
+        )
+        with self.assertRaises(ValueError):
+            run_inference_eval.parse_judge_verdict(bad)
+
+    def test_cmd_backend_preflight_and_sandboxed_asof_run_with_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp_dir = Path(td)
+            fake_agent = tmp_dir / "fake_agent.py"
+            fake_agent.write_text(
+                "import os, pathlib, sys\n"
+                "prompt = sys.stdin.read()\n"
+                "cid = os.environ['EVAL_CASE_ID']\n"
+                "sleuth_dir = os.environ.get('EVAL_SLEUTH_DIR', '')\n"
+                "assert 'expected' not in prompt\n"
+                "assert not sleuth_dir or pathlib.Path(sleuth_dir).is_dir()\n"
+                "print(f'diagnosis for {cid} ok (sleuth={bool(sleuth_dir)})')\n",
+                encoding="utf-8",
+            )
+            cmd_str = f"{shlex.quote(sys.executable)} {shlex.quote(str(fake_agent))}"
+
+            pf = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS_DIR / "run_inference_eval.py"),
+                    "--mini-dev",
+                    "--backend",
+                    "cmd",
+                    "--cmd",
+                    cmd_str,
+                    "--preflight-only",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(pf.returncode, 0, msg=pf.stderr)
+            self.assertIn("PREFLIGHT_STATUS=PASS", pf.stdout)
+
+            out_dir = tmp_dir / "run-out"
+            run = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS_DIR / "run_inference_eval.py"),
+                    "--ids",
+                    "vllm-ascend-8427",
+                    "--truncate-sleuth",
+                    "--backend",
+                    "cmd",
+                    "--cmd",
+                    cmd_str,
+                    "--out-dir",
+                    str(out_dir),
+                    "--concurrency",
+                    "1",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(run.returncode, 0, msg=run.stderr)
+            self.assertIn("vllm-ascend-8427", run.stdout)
+            answer_file = out_dir / "cases" / "vllm-ascend-8427" / "answer.md"
+            self.assertTrue(answer_file.is_file())
+            self.assertIn("sleuth=True", answer_file.read_text(encoding="utf-8"))
+            # Default cleanup removes bulky per-case truncated KB snapshot after completion.
+            self.assertFalse((out_dir / "cases" / "vllm-ascend-8427" / "sleuth-asof").exists())
+            records = [
+                json.loads(line)
+                for line in (out_dir / "results.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]["id"], "vllm-ascend-8427")
+            self.assertEqual(records[0]["exit_code"], 0)
 
 
 if __name__ == "__main__":
