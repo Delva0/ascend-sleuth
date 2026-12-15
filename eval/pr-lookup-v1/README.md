@@ -57,7 +57,32 @@ python3 -m unittest discover -s eval/pr-lookup-v1/tests -p 'test_*.py' -v
 
 ---
 
-## 3 零同情分客观评分与配对消融
+## 3 端到端黑盒评测与客观评分
+
+### 3.1 通用黑盒 Runner（`run_pr_lookup_eval.py`）
+
+[scripts/run_pr_lookup_eval.py](scripts/run_pr_lookup_eval.py) 只向被测对象喂入盲化的 `cases/<id>/prompt.md` 与结构化输出契约，支持 `mini-dev`（每域 1 题共 5 题）、`dev`（20 题）、`ood`（40 题，终端严格脱敏仅输出 `case_id`）及 `all`，跑完自动解析 `predictions.jsonl` 并调用 `score_objective.py` 出分：
+
+```bash
+# 1) 零开销预检 CLI 后端
+python3 eval/pr-lookup-v1/scripts/run_pr_lookup_eval.py --split mini-dev --backend cmd --preflight-only
+
+# 2) 用任意 CLI Agent / ascend-sleuth 封装脚本跑 dev（stdin 传题面，stdout 收带 JSON 块的回答）
+python3 eval/pr-lookup-v1/scripts/run_pr_lookup_eval.py \
+  --split dev \
+  --backend cmd \
+  --cmd "/path/to/your-agent-cli"
+
+# 3) 用任意 OpenAI 兼容模型/网关跑 dev 并自动输出 PR F1 / Tag 判准 / FPR
+CONTESTANT_BASE_URL="https://api.example.com/v1" \
+CONTESTANT_API_KEY="sk-..." \
+python3 eval/pr-lookup-v1/scripts/run_pr_lookup_eval.py \
+  --split dev \
+  --backend openai-api \
+  --model "your-model"
+```
+
+### 3.2 零同情分客观评分与配对消融
 
 [scripts/score_objective.py](scripts/score_objective.py) 读取任意评测对象产出的预测文件（JSON / JSONL，字段契约见 [SCHEMA.md](SCHEMA.md)），计算以下无同情分客观指标（支持 `--split all|dev|ood`）：
 

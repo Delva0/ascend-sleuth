@@ -13,6 +13,7 @@ eval/pr-lookup-v1/
 ├── oracles/<case_id>.oracle.json # 私有真值（仅评分与校验脚本读取，严禁暴露给被测 Agent）
 ├── scripts/
 │   ├── validate_dataset.py       # 纯标准库数据校验与 OOD SHA-256 验封脚本
+│   ├── run_pr_lookup_eval.py     # 纯标准库参赛者无关黑盒评测执行器（cmd / openai-api）
 │   └── score_objective.py        # 纯标准库客观评分与 McNemar 配对消融脚本
 └── tests/
     └── test_pr_lookup_eval.py    # 纯标准库单元测试

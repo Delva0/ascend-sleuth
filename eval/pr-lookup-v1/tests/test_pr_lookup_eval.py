@@ -9,7 +9,9 @@ Run from repo root:
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,6 +22,7 @@ SCRIPTS_DIR = DATASET_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import run_pr_lookup_eval as runner  # noqa: E402
 import score_objective as scorer  # noqa: E402
 import validate_dataset as validator  # noqa: E402
 
@@ -175,6 +178,111 @@ class TestObjectiveScoring(unittest.TestCase):
                 ("vllm-project/vllm-ascend", 24239),
             },
         )
+
+
+class TestPRLookupRunner(unittest.TestCase):
+    """Verify mini-dev loading, JSON prediction extraction, preflight, and sealed OOD cmd runs."""
+
+    def test_load_mini_dev_covers_all_five_domains(self) -> None:
+        cases = runner.load_cases(DATASET_ROOT, split="mini-dev")
+        self.assertEqual(len(cases), 5)
+        self.assertEqual(len({c["meta"]["domain"] for c in cases}), 5)
+        self.assertTrue(all(c["split"] == "dev" for c in cases))
+
+    def test_extract_prediction_handles_fenced_trailing_and_invalid_outputs(self) -> None:
+        fenced = (
+            "Analysis complete.\n```json\n"
+            '{"case_id": "dev_t1_01", "predicted_status": "ALREADY_FIXED", '
+            '"predicted_fixes": ["vllm-ascend#15591"], '
+            '"predicted_tag_verdicts": {"v0.26.0rc1": "AFFECTED"}}\n```'
+        )
+        pred, ok = runner.extract_prediction("dev_t1_01", fenced)
+        self.assertTrue(ok)
+        self.assertEqual(pred["predicted_status"], "ALREADY_FIXED")
+        self.assertEqual(pred["predicted_fixes"], ["vllm-ascend#15591"])
+
+        trailing = 'Conclusion: {"predicted_status": "NO_EXISTING_FIX", "predicted_fixes": []}'
+        pred2, ok2 = runner.extract_prediction("dev_t4_01", trailing)
+        self.assertTrue(ok2)
+        self.assertEqual(pred2["case_id"], "dev_t4_01")
+        self.assertEqual(pred2["predicted_status"], "NO_EXISTING_FIX")
+
+        pred3, ok3 = runner.extract_prediction("dev_t1_02", "not valid json output")
+        self.assertFalse(ok3)
+        self.assertEqual(pred3["predicted_fixes"], [])
+
+    def test_cmd_backend_preflight_scoring_and_sealed_ood_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            fake_agent = tmp_dir / "fake_agent.py"
+            fake_agent.write_text(
+                "import json, os, sys\n"
+                "_ = sys.stdin.read()\n"
+                "cid = os.environ.get('EVAL_CASE_ID', 'smoke')\n"
+                "tags = json.loads(os.environ.get('EVAL_TARGET_TAGS', '[]'))\n"
+                "out = {\n"
+                "    'case_id': cid,\n"
+                "    'predicted_status': 'CLEAN_SAFE',\n"
+                "    'predicted_fixes': [],\n"
+                "    'predicted_tag_verdicts': {t: 'SAFE' for t in tags},\n"
+                "    'predicted_arm_verdicts': {},\n"
+                "}\n"
+                "print('```json\\n' + json.dumps(out) + '\\n```')\n",
+                encoding="utf-8",
+            )
+            cmd_str = f"{shlex.quote(sys.executable)} {shlex.quote(str(fake_agent))}"
+
+            pf = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS_DIR / "run_pr_lookup_eval.py"),
+                    "--split",
+                    "mini-dev",
+                    "--backend",
+                    "cmd",
+                    "--cmd",
+                    cmd_str,
+                    "--preflight-only",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(pf.returncode, 0, msg=pf.stderr)
+            self.assertIn("PREFLIGHT_STATUS=PASS", pf.stdout)
+
+            out_dir = tmp_dir / "ood-run"
+            run = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS_DIR / "run_pr_lookup_eval.py"),
+                    "--split",
+                    "ood",
+                    "--ids",
+                    "ood_t2_08",
+                    "--backend",
+                    "cmd",
+                    "--cmd",
+                    cmd_str,
+                    "--out-dir",
+                    str(out_dir),
+                    "--concurrency",
+                    "1",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(run.returncode, 0, msg=run.stderr)
+            self.assertIn("ood_t2_08", run.stdout)
+            self.assertIn("Strict Resolve %", run.stdout)
+            # Sealed OOD console output must never print prompt contents.
+            self.assertNotIn("Qwen2.5-7B", run.stdout)
+            summary = json.loads((out_dir / "score_summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary["overall"]["strict_resolve_count"], 1)
+            self.assertEqual(summary["overall"]["fpr_metrics"]["t2_pure_clean_fpr"], 0.0)
 
 
 if __name__ == "__main__":
